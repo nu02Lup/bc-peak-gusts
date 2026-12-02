@@ -1,0 +1,74 @@
+name: BC peak gusts
+
+on:
+  schedule:
+    # Start the runner early. The program waits until 06:35 to contact ECCC.
+    - cron: '20 6 * * *'
+      timezone: America/Vancouver
+  workflow_dispatch:
+
+# Manual and scheduled runs share the same workbook. Finish one before the next.
+concurrency:
+  group: bc-peak-gusts-daily
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 270
+    permissions:
+      contents: write
+    env:
+      START_MONTH: ${{ vars.GUST_START_MONTH || '7' }}
+      TZ: America/Vancouver
+      # Use the installed IANA database, including BC's current Pacific offset.
+      PYTHONTZPATH: ''
+      PYTHONUNBUFFERED: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # A queued retry must see the latest data commit.
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install reporting packages
+        run: python -m pip install -r requirements.txt
+      - name: Download and build the daily report
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          mode=manual
+          if [[ "$EVENT" == schedule ]]; then mode=scheduled; fi
+          python github_gusts.py "$mode" --start-month "$START_MONTH" --site-dir "$RUNNER_TEMP/gust-pages"
+      - name: Save the CSV, workbook and dated graphics together
+        run: |
+          git add -- latest-report.json 'BCSouthCoastPeakGust_*.csv' 'PeakGustByWindDirection_BC_FourRegions_*.xlsx' 'PeakGusts_*_StormSeason*_Update*.png'
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Update BC peak gusts for $(date +%F)"
+            git push
+          fi
+      - name: Prepare the chart webpage for GitHub Pages
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/gust-pages
+
+  publish:
+    needs: report
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish both charts
+        id: publish
+        uses: actions/deploy-pages@v4
