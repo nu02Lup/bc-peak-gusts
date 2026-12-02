@@ -7,18 +7,48 @@
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101518; color: #f1f5f6; }
     * { box-sizing: border-box; }
-    body { margin: 0 auto; max-width: 112rem; padding: clamp(1rem, 3vw, 3rem); }
-    header { border-bottom: 1px solid #455057; padding-bottom: 1rem; }
-    h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.75rem); }
-    header p, footer { color: #c5cfd3; }
-    p { line-height: 1.5; margin: .4rem 0; }
-    main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
-    h2 { margin-bottom: .5rem; font-size: 1.2rem; }
-    img { width: 100%; height: auto; display: block; }
+    body {
+      margin: 0 auto;
+      max-width: 112rem;
+      height: 100vh;
+      height: 100dvh;
+      padding: clamp(.5rem, 1.6vmin, 1.25rem);
+      display: grid;
+      grid-template-rows: auto minmax(4rem, 1fr) auto;
+      gap: clamp(.35rem, 1.2vmin, .9rem);
+    }
+    header { border-bottom: 1px solid #455057; padding-bottom: .35rem; }
+    h1 { margin: 0; font-size: clamp(1.2rem, 3.4vmin, 2.4rem); line-height: 1.15; }
+    header p, footer { color: #c5cfd3; font-size: clamp(.8125rem, 1.8vmin, 1rem); line-height: 1.35; }
+    header p { margin: .25rem 0 0; }
+    main {
+      display: grid;
+      min-height: 0;
+      grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+      gap: clamp(.4rem, 1.5vmin, 1.25rem);
+    }
+    section {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: .2rem;
+      min-width: 0;
+      min-height: 0;
+    }
+    h2 { margin: 0; text-align: center; font-size: clamp(.9375rem, 2.1vmin, 1.25rem); line-height: 1.2; }
     a { color: #a4dcf2; }
-    a:focus-visible { outline: 3px solid #a4dcf2; outline-offset: 3px; }
-    footer { margin-top: 1.25rem; }
-    @media (max-width: 64rem) { main { grid-template-columns: 1fr; } }
+    a:focus-visible { outline: 3px solid #a4dcf2; outline-offset: 1px; }
+    .chart { display: block; min-width: 0; min-height: 0; }
+    .chart img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center top; }
+    /* Tall, narrow screens give each chart a row. Both rows share the space left by the text. */
+    @media (max-aspect-ratio: 2/3) {
+      main { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); }
+    }
+    /* Keep text and charts accessible under extreme zoom or in very short windows. */
+    @media (max-height: 16rem) {
+      body { height: auto; }
+      main { grid-template-rows: auto; }
+      .chart img { height: auto; }
+    }
   </style>
 </head>
 <body>
@@ -29,13 +59,13 @@
   <main>
     <section>
       <h2>Southern BC</h2>
-      <a href="southern-bc.png"><img src="southern-bc.png" alt="South Coast and Southern Interior peak gusts in km/h by station and wind direction. Open the full-size chart."></a>
+      <a class="chart" href="southern-bc.png"><img src="southern-bc.png" alt="South Coast and Southern Interior peak gusts in km/h by station and wind direction. Open the full-size chart."></a>
     </section>
     <section>
       <h2>Central and Northern BC</h2>
-      <a href="central-and-north-bc.png"><img src="central-and-north-bc.png" alt="Central and Northern BC peak gusts in km/h by station and wind direction. Open the full-size chart."></a>
+      <a class="chart" href="central-and-north-bc.png"><img src="central-and-north-bc.png" alt="Central and Northern BC peak gusts in km/h by station and wind direction. Open the full-size chart."></a>
     </section>
   </main>
-  <footer>Blank cells indicate no usable gust-and-direction pair for that station and direction during the summary period. Data from <a href="https://climate.weather.gc.ca/">Environment and Climate Change Canada</a>.</footer>
+  <footer>Select either chart to open the full-size PNG. Blank cells indicate no usable gust-and-direction pair for that station and direction during the summary period. Data from <a href="https://climate.weather.gc.ca/">Environment and Climate Change Canada</a>.</footer>
 </body>
 </html>
