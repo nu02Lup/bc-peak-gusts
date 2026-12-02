@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BC peak gusts by wind direction</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101518; color: #f1f5f6; }
+    * { box-sizing: border-box; }
+    body { margin: 0 auto; max-width: 112rem; padding: clamp(1rem, 3vw, 3rem); }
+    header { border-bottom: 1px solid #455057; padding-bottom: 1rem; }
+    h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.75rem); }
+    header p, footer { color: #c5cfd3; }
+    p { line-height: 1.5; margin: .4rem 0; }
+    main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    h2 { margin-bottom: .5rem; font-size: 1.2rem; }
+    img { width: 100%; height: auto; display: block; }
+    a { color: #a4dcf2; }
+    a:focus-visible { outline: 3px solid #a4dcf2; outline-offset: 3px; }
+    footer { margin-top: 1.25rem; }
+    @media (max-width: 64rem) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>BC peak gusts by wind direction</h1>
+    <p>{{season}} storm season · Summary begins {{start}} · Updated {{updated}}</p>
+  </header>
+  <main>
+    <section>
+      <h2>Southern BC</h2>
+      <a href="southern-bc.png"><img src="southern-bc.png" alt="South Coast and Southern Interior peak gusts in km/h by station and wind direction. Open the full-size chart."></a>
+    </section>
+    <section>
+      <h2>Central and Northern BC</h2>
+      <a href="central-and-north-bc.png"><img src="central-and-north-bc.png" alt="Central and Northern BC peak gusts in km/h by station and wind direction. Open the full-size chart."></a>
+    </section>
+  </main>
+  <footer>Blank cells indicate no usable gust-and-direction pair for that station and direction during the summary period. Data from <a href="https://climate.weather.gc.ca/">Environment and Climate Change Canada</a>.</footer>
+</body>
+</html>
