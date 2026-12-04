@@ -2,8 +2,9 @@ name: BC peak gusts
 
 on:
   schedule:
-    # Start the runner early. The program waits until 06:35 to contact ECCC.
-    - cron: '20 6 * * *'
+    # Independent starts at 06:20, 06:50, 07:20, 07:50, 08:20 and 08:50 Pacific.
+    # github_gusts.py still uses the original 06:35–09:05 ECCC attempt slots.
+    - cron: '20,50 6-8 * * *'
       timezone: America/Vancouver
   workflow_dispatch:
 
@@ -18,6 +19,8 @@ jobs:
   report:
     runs-on: ubuntu-latest
     timeout-minutes: 270
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
     permissions:
       contents: write
     env:
@@ -32,20 +35,50 @@ jobs:
         with:
           # A queued retry must see the latest data commit.
           ref: ${{ github.event.repository.default_branch }}
+      - name: Check whether today's report and page are already live
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          publish=true
+          if [[ "$EVENT" == schedule && -s latest-report.json ]]; then
+            today=$(date +%F)
+            updated=$(jq -r '.updated_at // empty' latest-report.json)
+            if [[ "$updated" == "${today}T"* ]]; then
+              # The marker becomes visible only when Pages actually publishes this artifact.
+              # A stale/unreachable site or a newly edited template therefore gets republished.
+              sha256sum latest-report.json page-template.html > "$RUNNER_TEMP/expected-gust-version"
+              if curl --fail --silent --show-error --location --max-time 15 \
+                   "https://nu02lup.github.io/bc-peak-gusts/report-version.txt" \
+                   --output "$RUNNER_TEMP/live-gust-version" \
+                 && cmp -s "$RUNNER_TEMP/expected-gust-version" "$RUNNER_TEMP/live-gust-version"; then
+                publish=false
+              fi
+            fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          if [[ "$publish" == false ]]; then
+            echo "Today's report and current page are already online; skipping this backup." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/setup-python@v6
+        if: steps.check.outputs.publish == 'true'
         with:
           python-version: '3.12'
           cache: pip
       - name: Install reporting packages
+        if: steps.check.outputs.publish == 'true'
         run: python -m pip install -r requirements.txt
       - name: Download and build the daily report
+        if: steps.check.outputs.publish == 'true'
         env:
           EVENT: ${{ github.event_name }}
         run: |
           mode=manual
           if [[ "$EVENT" == schedule ]]; then mode=scheduled; fi
           python github_gusts.py "$mode" --start-month "$START_MONTH" --site-dir "$RUNNER_TEMP/gust-pages"
+          sha256sum latest-report.json page-template.html > "$RUNNER_TEMP/gust-pages/report-version.txt"
       - name: Save the CSV, workbook and dated graphics together
+        if: steps.check.outputs.publish == 'true'
         run: |
           git add -- latest-report.json 'BCSouthCoastPeakGust_*.csv' 'PeakGustByWindDirection_BC_FourRegions_*.xlsx' 'PeakGusts_*_StormSeason*_Update*.png'
           if ! git diff --cached --quiet; then
@@ -55,12 +88,14 @@ jobs:
             git push
           fi
       - name: Prepare the chart webpage for GitHub Pages
+        if: steps.check.outputs.publish == 'true'
         uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/gust-pages
 
   publish:
     needs: report
+    if: needs.report.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
