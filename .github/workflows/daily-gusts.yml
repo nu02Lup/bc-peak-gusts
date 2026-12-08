@@ -1,11 +1,16 @@
 name: BC peak gusts
+run-name: BC peak gusts · ${{ github.event.schedule && format('UTC schedule {0}', github.event.schedule) || 'manual' }}
 
 on:
   schedule:
-    # Independent starts at 06:20, 06:50, 07:20, 07:50, 08:20 and 08:50 Pacific.
-    # github_gusts.py still uses the original 06:35–09:05 ECCC attempt slots.
-    - cron: '20,50 6-8 * * *'
-      timezone: America/Vancouver
+    # GitHub interprets these times in UTC. Vancouver is UTC-7.
+    # The report program makes its first ECCC attempt at 06:35 Pacific.
+    - cron: '20 13 * * *'  # 06:20 Pacific
+    - cron: '50 13 * * *'  # 06:50 Pacific
+    - cron: '20 14 * * *'  # 07:20 Pacific
+    - cron: '50 14 * * *'  # 07:50 Pacific
+    - cron: '20 15 * * *'  # 08:20 Pacific
+    - cron: '50 15 * * *'  # 08:50 Pacific
   workflow_dispatch:
 
 # Manual and scheduled runs share the same workbook. Finish one before the next.
