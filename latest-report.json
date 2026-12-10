@@ -1,11 +1,11 @@
 {
-  "updated_at": "2026-12-08T16:15-07:00",
+  "updated_at": "2026-12-09T19:02-07:00",
   "summary_start": "2026-07-01",
   "season": "2026-27",
   "csv": "BCSouthCoastPeakGust_2026-27.csv",
   "workbook": "PeakGustByWindDirection_BC_FourRegions_2026-27.xlsx",
   "charts": {
-    "SouthernBC": "PeakGusts_SouthernBC_StormSeason2026-27_Update2026120816.png",
-    "CentralAndNorthBC": "PeakGusts_CentralAndNorthBC_StormSeason2026-27_Update2026120816.png"
+    "SouthernBC": "PeakGusts_SouthernBC_StormSeason2026-27_Update2026120919.png",
+    "CentralAndNorthBC": "PeakGusts_CentralAndNorthBC_StormSeason2026-27_Update2026120919.png"
   }
 }
