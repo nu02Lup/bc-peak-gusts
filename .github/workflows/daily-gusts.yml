@@ -1,3 +1,4 @@
+name: BC Daily Peak Gust by Wind Direction
 run-name: BC peak gusts · ${{ github.event_name == 'schedule' && 'hourly Pacific time check' || 'manual' }}
 
 on:
