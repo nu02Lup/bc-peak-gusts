@@ -57,8 +57,8 @@ jobs:
           if [[ "$EVENT" == schedule && -s latest-report.json ]]; then
             updated=$(jq -r '.updated_at // empty' latest-report.json)
             if [[ "$updated" == "${TODAY}T"* ]] && jq -e --arg month "$START_MONTH" \
-                '.version == "2.01" and (.daily_charts | length == 2) and ((.summary_start[5:7] | tonumber) == ($month | tonumber))' latest-report.json >/dev/null; then
-              sha256sum latest-report.json page-template.html github_gusts.py BCSouthCoastPeakGust_v2_01.py > "$RUNNER_TEMP/expected-gust-version"
+                '.version == "2.02" and (.daily_charts | length == 2) and ((.summary_start[5:7] | tonumber) == ($month | tonumber))' latest-report.json >/dev/null; then
+              sha256sum latest-report.json page-template.html github_gusts.py BCSouthCoastPeakGust_v2_02.py > "$RUNNER_TEMP/expected-gust-version"
               if curl --fail --silent --show-error --location --max-time 15 \
                    "https://nu02lup.github.io/bc-peak-gusts/report-version.txt" \
                    --output "$RUNNER_TEMP/live-gust-version" \
@@ -139,7 +139,7 @@ jobs:
               print("publish=true", file=output)
           PY
           if [[ -f "$RUNNER_TEMP/gust-pages/index.html" ]]; then
-            sha256sum latest-report.json page-template.html github_gusts.py BCSouthCoastPeakGust_v2_01.py > "$RUNNER_TEMP/gust-pages/report-version.txt"
+            sha256sum latest-report.json page-template.html github_gusts.py BCSouthCoastPeakGust_v2_02.py > "$RUNNER_TEMP/gust-pages/report-version.txt"
           fi
 
       - name: Save the CSV, workbook and dated graphics together
