@@ -1,4 +1,4 @@
-"""Run one GitHub morning update and prepare the two-chart Pages site."""
+"""Run one GitHub morning update and prepare the seasonal and daily Pages views."""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ from datetime import datetime, time as clock_time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import BCSouthCoastPeakGust_v1_9 as gusts
+import BCSouthCoastPeakGust_v2_02 as gusts
 
 PACIFIC = ZoneInfo("America/Vancouver")
 SLOTS = ((6, 35), (7, 5), (7, 35), (8, 5), (8, 35), (9, 5))
@@ -39,30 +39,60 @@ def run_scheduled(day, start_month):
             return gusts.generate_report(start_month, now, automatic=True)
         except gusts.ECCCUnavailable as exc:
             failures += 1
-            print(f"ECCC connection or service failure at {now:%H:%M}: {exc}", flush=True)
+            print(f"Data connection or service failure at {now:%H:%M}: {exc}", flush=True)
     raise gusts.ECCCUnavailable(
         f"Today's attempt window has closed ({failures} failed downloads). "
         "The last published report stays online. The next scheduled attempt is tomorrow at 06:35 Pacific."
     )
 
 
+def saved_today(report, today, month):
+    if not report or report.get("version") != "2.02":
+        return False
+    target = today - timedelta(days=1)
+    if (report.get("daily_date") != target.isoformat()
+            or report.get("summary_start") != gusts.most_recent_month_start(target, month).isoformat()):
+        return False
+    names = [report.get(k) for k in ("csv", "workbook")]
+    names.extend(report.get(group, {}).get(area)
+                 for group in ("charts", "daily_charts") for area in PUBLIC_IMAGES)
+    return all(name and (gusts.BASE_DIR / name).is_file() for name in names)
+
+
 def prepare_site(report, site_dir):
     root = gusts.BASE_DIR
     site_dir.mkdir(parents=True, exist_ok=True)
-    for area, filename in PUBLIC_IMAGES.items():
-        shutil.copyfile(root / report["charts"][area], site_dir / filename)
     updated = datetime.fromisoformat(report["updated_at"]).astimezone(PACIFIC)
+    day = datetime.strptime(report["daily_date"], "%Y-%m-%d")
+    start = datetime.strptime(report["summary_start"], "%Y-%m-%d")
     template = (root / "page-template.html").read_text(encoding="utf-8")
-    page = template.replace("{{updated}}", updated.strftime("%d %b %Y at %H:%M Pacific"))
-    page = page.replace("{{start}}", report["summary_start"]).replace("{{season}}", report["season"])
-    (site_dir / "index.html").write_text(page, encoding="utf-8")
+    for daily in (False, True):
+        group = "daily_charts" if daily else "charts"
+        name, other, link = (("daily.html", "index.html", "View seasonal gusts") if daily
+                             else ("index.html", "daily.html", "View daily gusts"))
+        title = ("Daily" if daily else "Seasonal") + " BC Peak Gusts by Wind Direction"
+        period = (f"{day:%A, %d %B %Y}" if daily else
+                  f"{report['season']} storm season · {start:%d %b %Y} – {day:%d %b %Y}")
+        fields = dict(title=title, other=other, link=link, period=period,
+                      updated=updated.strftime("%d %b %Y at %H:%M Pacific"))
+        for area, stable in PUBLIC_IMAGES.items():
+            source = root / report[group][area]
+            # Seasonal links keep their original names. Daily downloads retain
+            # the observation date. The whole daily history stays in Git.
+            filename = source.name if daily else stable
+            shutil.copyfile(source, site_dir / filename)
+            fields[area] = filename
+        page = template
+        for key, value in fields.items():
+            page = page.replace("{{" + key + "}}", value)
+        (site_dir / name).write_text(page, encoding="utf-8")
 
 
 def run(mode, start_month, site_dir):
     today = pacific_now().date()
     latest = gusts.BASE_DIR / LATEST
     report = json.loads(latest.read_text(encoding="utf-8")) if latest.exists() else None
-    if report and datetime.fromisoformat(report["updated_at"]).astimezone(PACIFIC).date() == today:
+    if mode == "scheduled" and saved_today(report, today, start_month):
         print("Today's report is already saved. Reusing it for publication.", flush=True)
         prepare_site(report, site_dir)
         return

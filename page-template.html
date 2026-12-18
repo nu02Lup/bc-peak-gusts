@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>BC peak gusts by wind direction</title>
+  <title>{{title}}</title>
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101518; color: #f1f5f6; }
     * { box-sizing: border-box; }
@@ -21,6 +21,13 @@
     h1 { margin: 0; font-size: clamp(1.2rem, 3.4vmin, 2.4rem); line-height: 1.15; }
     header p, footer { color: #c5cfd3; font-size: clamp(.8125rem, 1.8vmin, 1rem); line-height: 1.35; }
     header p { margin: .25rem 0 0; }
+    .heading { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem 1rem; justify-content: space-between; }
+    .switch {
+      display: inline-block; font-weight: 650; text-decoration: none; white-space: nowrap;
+      font-size: clamp(.875rem, 1.8vmin, 1rem); border: 1px solid #538895;
+      border-radius: .35rem; padding: .25rem .65rem; background: #152d37;
+    }
+    .switch:hover, .switch:focus-visible { background: #204451; color: #fff; }
     main {
       display: grid;
       min-height: 0;
@@ -53,19 +60,24 @@
 </head>
 <body>
   <header>
-    <h1>BC peak gusts by wind direction</h1>
-    <p>{{season}} storm season · Summary begins {{start}} · Updated {{updated}}</p>
+    <div class="heading">
+      <h1>{{title}}</h1>
+      <a class="switch" href="{{other}}">{{link}} <span aria-hidden="true">→</span></a>
+    </div>
+    <p>{{period}} · Updated {{updated}}</p>
   </header>
   <main>
     <section>
       <h2>Southern BC</h2>
-      <a class="chart" href="southern-bc.png"><img src="southern-bc.png" alt="South Coast and Southern Interior peak gusts in km/h by station and wind direction. Open the full-size chart."></a>
+      <a class="chart" href="{{SouthernBC}}"><img src="{{SouthernBC}}" alt="South Coast and Southern Interior peak gusts in km/h by station and wind direction. Open the full-size chart."></a>
     </section>
     <section>
       <h2>Central and Northern BC</h2>
-      <a class="chart" href="central-and-north-bc.png"><img src="central-and-north-bc.png" alt="Central and Northern BC peak gusts in km/h by station and wind direction. Open the full-size chart."></a>
+      <a class="chart" href="{{CentralAndNorthBC}}"><img src="{{CentralAndNorthBC}}" alt="Central and Northern BC peak gusts in km/h by station and wind direction. Open the full-size chart."></a>
     </section>
   </main>
-  <footer>Select either chart to open the full-size PNG. Blank cells indicate no usable gust-and-direction pair for that station and direction during the summary period. Data from <a href="https://climate.weather.gc.ca/">Environment and Climate Change Canada</a>.</footer>
+  <footer>Open a chart for full size. Each station contributes one peak per day. Sources include
+    <a href="https://climate.weather.gc.ca/">ECCC</a>, <a href="https://mesonet.agron.iastate.edu/request/download.phtml">METAR and SPECI reports</a>
+    and estimates from sustained winds. <a href="https://github.com/nu02Lup/bc-peak-gusts/tree/main/daily-peak-gusts">Daily PNG archive</a></footer>
 </body>
 </html>
