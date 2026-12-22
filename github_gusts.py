@@ -1,17 +1,15 @@
-"""Run one GitHub morning update and prepare the seasonal and daily Pages views."""
+"""Prepare the two v2.02 gust pages once per Pacific calendar day."""
 
 import argparse
 import json
 import shutil
 import time
-from datetime import datetime, time as clock_time, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
-import BCSouthCoastPeakGust_v2_02 as gusts
-
-PACIFIC = ZoneInfo("America/Vancouver")
-SLOTS = ((6, 35), (7, 5), (7, 35), (8, 5), (8, 35), (9, 5))
+# Use the same BC calendar as the v2.02 data program, even on a UTC runner.
+PACIFIC = timezone(timedelta(hours=-7), "Pacific")
+BASE_DIR = Path(__file__).resolve().parent
 LATEST = "latest-report.json"
 PUBLIC_IMAGES = {"SouthernBC": "southern-bc.png", "CentralAndNorthBC": "central-and-north-bc.png"}
 
@@ -20,47 +18,37 @@ def pacific_now():
     return datetime.now(PACIFIC)
 
 
-def run_scheduled(day, start_month):
-    """A slot is valid for its named minute. An attempt already in progress can finish."""
-    failures = 0
-    for hour, minute in SLOTS:
-        slot = datetime.combine(day, clock_time(hour, minute), tzinfo=PACIFIC)
-        now = pacific_now()
-        if now < slot:
-            print(f"Waiting for the {slot:%H:%M} Pacific attempt.", flush=True)
-        while now < slot:
-            time.sleep(min(60, (slot - now).total_seconds()))
-            now = pacific_now()
-        if now >= slot + timedelta(minutes=1):
-            print(f"The {slot:%H:%M} slot has passed.", flush=True)
-            continue
-        print(f"Starting the {slot:%H:%M} Pacific download.", flush=True)
-        try:
-            return gusts.generate_report(start_month, now, automatic=True)
-        except gusts.ECCCUnavailable as exc:
-            failures += 1
-            print(f"Data connection or service failure at {now:%H:%M}: {exc}", flush=True)
-    raise gusts.ECCCUnavailable(
-        f"Today's attempt window has closed ({failures} failed downloads). "
-        "The last published report stays online. The next scheduled attempt is tomorrow at 06:35 Pacific."
-    )
+def read_report():
+    try:
+        return json.loads((BASE_DIR / LATEST).read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        return None
 
 
 def saved_today(report, today, month):
-    if not report or report.get("version") != "2.02":
+    """A completed report belongs to the day of the update, and covers yesterday."""
+    if not isinstance(report, dict) or report.get("version") != "2.02":
         return False
     target = today - timedelta(days=1)
-    if (report.get("daily_date") != target.isoformat()
-            or report.get("summary_start") != gusts.most_recent_month_start(target, month).isoformat()):
+    start = date(target.year if month <= target.month else target.year - 1, month, 1)
+    try:
+        updated = datetime.fromisoformat(report["updated_at"])
+        if (updated.tzinfo is None or updated.astimezone(PACIFIC).date() != today
+                or report["daily_date"] != target.isoformat()
+                or report["summary_start"] != start.isoformat()
+                or not report["season"]):
+            return False
+        names = [report["csv"], report["workbook"]]
+        names.extend(report[group][area]
+                     for group in ("charts", "daily_charts") for area in PUBLIC_IMAGES)
+        return all(isinstance(name, str) and (BASE_DIR / name).is_file()
+                   and (BASE_DIR / name).stat().st_size > 0 for name in names)
+    except (KeyError, TypeError, ValueError, OSError):
         return False
-    names = [report.get(k) for k in ("csv", "workbook")]
-    names.extend(report.get(group, {}).get(area)
-                 for group in ("charts", "daily_charts") for area in PUBLIC_IMAGES)
-    return all(name and (gusts.BASE_DIR / name).is_file() for name in names)
 
 
 def prepare_site(report, site_dir):
-    root = gusts.BASE_DIR
+    root = BASE_DIR
     site_dir.mkdir(parents=True, exist_ok=True)
     updated = datetime.fromisoformat(report["updated_at"]).astimezone(PACIFIC)
     day = datetime.strptime(report["daily_date"], "%Y-%m-%d")
@@ -88,33 +76,61 @@ def prepare_site(report, site_dir):
         (site_dir / name).write_text(page, encoding="utf-8")
 
 
+def generate(start_month, now):
+    # A date check or Pages-only rebuild needs only the Python standard library.
+    import BCSouthCoastPeakGust_v2_02 as gusts
+
+    try:
+        return gusts.generate_report(start_month, now, automatic=True)
+    except gusts.ECCCUnavailable as exc:
+        print(f"Data service interrupted. Retrying in 30 seconds. {exc}", flush=True)
+        time.sleep(30)
+        # Keep the same observation day if a retry crosses midnight.
+        return gusts.generate_report(start_month, now, automatic=True)
+
+
 def run(mode, start_month, site_dir):
-    today = pacific_now().date()
-    latest = gusts.BASE_DIR / LATEST
-    report = json.loads(latest.read_text(encoding="utf-8")) if latest.exists() else None
-    if mode == "scheduled" and saved_today(report, today, start_month):
-        print("Today's report is already saved. Reusing it for publication.", flush=True)
+    # Read the actual clock once per build, independently of the nominal cron time.
+    now = pacific_now()
+    report = read_report()
+    if mode != "refresh" and saved_today(report, now.date(), start_month):
+        print("Today's saved report is complete. Reusing it without downloading.", flush=True)
         prepare_site(report, site_dir)
-        return
-    if mode == "scheduled":
-        report = run_scheduled(today, start_month)
-    else:
-        print("Starting a single manual download.", flush=True)
-        report = gusts.generate_report(start_month, pacific_now(), automatic=True)
+        return report
+
+    print(f"Starting {mode} download at {now:%Y-%m-%d %H:%M} Pacific.", flush=True)
+    report = generate(start_month, now)
+    if not saved_today(report, now.date(), start_month):
+        raise RuntimeError("Incomplete report. The next run can try again.")
     prepare_site(report, site_dir)
-    latest.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    # Publish the success record only after both pages and all four charts exist.
+    path = BASE_DIR / LATEST
+    temp = path.with_suffix(".json.tmp")
+    temp.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    temp.replace(path)
+    return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("scheduled", "manual"))
+    parser.add_argument("mode", choices=("scheduled", "manual", "refresh"),
+                        help="Only an explicit refresh overrides a completed day.")
     parser.add_argument("--start-month", type=int, choices=range(1, 13), default=7)
-    parser.add_argument("--site-dir", type=Path, required=True)
+    parser.add_argument("--site-dir", type=Path)
+    parser.add_argument("--check-only", action="store_true")
     args = parser.parse_args()
+    if args.check_only:
+        saved = args.mode != "refresh" and saved_today(
+            read_report(), pacific_now().date(), args.start_month)
+        print("saved" if saved else "download")
+        return
+    if args.site_dir is None:
+        parser.error("--site-dir is required to prepare the site")
     try:
         run(args.mode, args.start_month, args.site_dir)
-    except gusts.ECCCUnavailable as exc:
-        parser.exit(1, f"{exc}\n")
+    except Exception as exc:
+        message = " ".join(f"{type(exc).__name__}: {exc}".splitlines())[:600]
+        parser.exit(1, message + "\n")
 
 
 if __name__ == "__main__":
