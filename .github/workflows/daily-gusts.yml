@@ -1,4 +1,4 @@
-name: BC Daily Peak Gust by Wind Direction
+name: BC peak gusts
 run-name: BC peak gusts · ${{ github.event_name == 'schedule' && 'hourly Pacific time check' || 'manual' }}
 
 on:
@@ -56,9 +56,8 @@ jobs:
         run: |
           if [[ "$EVENT" == schedule && -s latest-report.json ]]; then
             updated=$(jq -r '.updated_at // empty' latest-report.json)
-            if [[ "$updated" == "${TODAY}T"* ]] && jq -e --arg month "$START_MONTH" \
-                '.version == "2.02" and (.daily_charts | length == 2) and ((.summary_start[5:7] | tonumber) == ($month | tonumber))' latest-report.json >/dev/null; then
-              sha256sum latest-report.json page-template.html github_gusts.py BCSouthCoastPeakGust_v2_02.py > "$RUNNER_TEMP/expected-gust-version"
+            if [[ "$updated" == "${TODAY}T"* ]]; then
+              sha256sum latest-report.json page-template.html > "$RUNNER_TEMP/expected-gust-version"
               if curl --fail --silent --show-error --location --max-time 15 \
                    "https://nu02lup.github.io/bc-peak-gusts/report-version.txt" \
                    --output "$RUNNER_TEMP/live-gust-version" \
@@ -133,19 +132,18 @@ jobs:
                   failure(exc)
 
           report = json.loads(Path(daily.LATEST).read_text(encoding="utf-8"))
-          summary(f"Daily charts cover {report['daily_date']}. Station counts {report['station_days']['daily']}.")
           summary(f"Report ready for publication. Pacific update time {report['updated_at']}.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               print("publish=true", file=output)
           PY
           if [[ -f "$RUNNER_TEMP/gust-pages/index.html" ]]; then
-            sha256sum latest-report.json page-template.html github_gusts.py BCSouthCoastPeakGust_v2_02.py > "$RUNNER_TEMP/gust-pages/report-version.txt"
+            sha256sum latest-report.json page-template.html > "$RUNNER_TEMP/gust-pages/report-version.txt"
           fi
 
       - name: Save the CSV, workbook and dated graphics together
         if: steps.build.outputs.publish == 'true'
         run: |
-          git add -- latest-report.json 'BCSouthCoastPeakGust_*.csv' 'PeakGustByWindDirection_BC_FourRegions_*.xlsx' 'PeakGusts_*_StormSeason*_Update*.png' 'daily-peak-gusts/BCDailyPeakGust_*.png'
+          git add -- latest-report.json 'BCSouthCoastPeakGust_*.csv' 'PeakGustByWindDirection_BC_FourRegions_*.xlsx' 'PeakGusts_*_StormSeason*_Update*.png'
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -153,7 +151,7 @@ jobs:
             git push
           fi
 
-      - name: Prepare both chart pages for GitHub Pages
+      - name: Prepare the chart webpage for GitHub Pages
         if: steps.build.outputs.publish == 'true'
         uses: actions/upload-pages-artifact@v4
         with:
@@ -170,6 +168,6 @@ jobs:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
-      - name: Publish both pages and four charts
+      - name: Publish both charts
         id: publish
         uses: actions/deploy-pages@v5
