@@ -1,4 +1,4 @@
-"""Prepare the two v2.02 gust pages once per Pacific calendar day."""
+"""Prepare the two v2.03 gust pages once per Pacific calendar day."""
 
 import argparse
 import json
@@ -7,7 +7,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-# Use the same BC calendar as the v2.02 data program, even on a UTC runner.
+# Use the same BC calendar as the v2.03 data program, even on a UTC runner.
 PACIFIC = timezone(timedelta(hours=-7), "Pacific")
 BASE_DIR = Path(__file__).resolve().parent
 LATEST = "latest-report.json"
@@ -25,9 +25,9 @@ def read_report():
         return None
 
 
-def saved_today(report, today, month):
+def saved_today(report, today, month, *, allow_missing_daily=False):
     """A completed report belongs to the day of the update, and covers yesterday."""
-    if not isinstance(report, dict) or report.get("version") != "2.02":
+    if not isinstance(report, dict) or report.get("version") not in ("2.02","2.03"):
         return False
     target = today - timedelta(days=1)
     start = date(target.year if month <= target.month else target.year - 1, month, 1)
@@ -40,7 +40,7 @@ def saved_today(report, today, month):
             return False
         names = [report["csv"], report["workbook"]]
         names.extend(report[group][area]
-                     for group in ("charts", "daily_charts") for area in PUBLIC_IMAGES)
+                     for group in (("charts",) if allow_missing_daily else ("charts","daily_charts")) for area in PUBLIC_IMAGES)
         return all(isinstance(name, str) and (BASE_DIR / name).is_file()
                    and (BASE_DIR / name).stat().st_size > 0 for name in names)
     except (KeyError, TypeError, ValueError, OSError):
@@ -78,7 +78,7 @@ def prepare_site(report, site_dir):
 
 def generate(start_month, now):
     # A date check or Pages-only rebuild needs only the Python standard library.
-    import BCSouthCoastPeakGust_v2_02 as gusts
+    import BCSouthCoastPeakGust_v2_03 as gusts
 
     try:
         return gusts.generate_report(start_month, now, automatic=True)
@@ -93,6 +93,22 @@ def run(mode, start_month, site_dir):
     # Read the actual clock once per build, independently of the nominal cron time.
     now = pacific_now()
     report = read_report()
+    if (mode != "refresh" and saved_today(report,now.date(),start_month,allow_missing_daily=True)
+            and not saved_today(report,now.date(),start_month)):
+        # Older workflows published but forgot to commit the two dated images.
+        # Rebuild them from the saved report without querying any station.
+        import BCSouthCoastPeakGust_v2_03 as gusts
+        day=date.fromisoformat(report["daily_date"])
+        data=gusts.read_csv_records(BASE_DIR / report["csv"])
+        if any((day.isoformat(),st) not in data for st in gusts.STATION_ORDER):
+            raise RuntimeError("Saved station-day data incomplete. Use the manual refresh option.")
+        when=datetime.fromisoformat(report["updated_at"])
+        summary=gusts.tables(data,day,day)[0]
+        for area in PUBLIC_IMAGES:
+            gusts.write_heatmap_png(date.fromisoformat(report["summary_start"]),when,area,summary,
+                                    BASE_DIR / gusts.GITHUB_ARCHIVE)
+        if not saved_today(report,now.date(),start_month):
+            raise RuntimeError("Cannot restore missing daily images from the saved CSV.")
     if mode != "refresh" and saved_today(report, now.date(), start_month):
         print("Today's saved report is complete. Reusing it without downloading.", flush=True)
         prepare_site(report, site_dir)
@@ -122,7 +138,9 @@ def main():
     if args.check_only:
         saved = args.mode != "refresh" and saved_today(
             read_report(), pacific_now().date(), args.start_month)
-        print("saved" if saved else "download")
+        repair = not saved and args.mode != "refresh" and saved_today(
+            read_report(), pacific_now().date(), args.start_month, allow_missing_daily=True)
+        print("saved" if saved else "repair" if repair else "download")
         return
     if args.site_dir is None:
         parser.error("--site-dir is required to prepare the site")
