@@ -1,30 +1,30 @@
 {
-  "version": "2.02",
-  "updated_at": "2026-12-29T09:34-07:00",
+  "version": "2.03",
+  "updated_at": "2026-12-30T14:23-07:00",
   "summary_start": "2026-07-01",
   "season": "2026-27",
-  "daily_date": "2026-12-28",
+  "daily_date": "2026-12-29",
   "csv": "BCSouthCoastPeakGust_2026-27.csv",
   "workbook": "PeakGustByWindDirection_BC_FourRegions_2026-27.xlsx",
   "charts": {
-    "SouthernBC": "PeakGusts_SouthernBC_StormSeason2026-27_Update2026122909.png",
-    "CentralAndNorthBC": "PeakGusts_CentralAndNorthBC_StormSeason2026-27_Update2026122909.png"
+    "SouthernBC": "PeakGusts_SouthernBC_StormSeason2026-27_Update2026123014.png",
+    "CentralAndNorthBC": "PeakGusts_CentralAndNorthBC_StormSeason2026-27_Update2026123014.png"
   },
   "daily_charts": {
-    "SouthernBC": "daily-peak-gusts/BCDailyPeakGust_SouthernBC_20261228.png",
-    "CentralAndNorthBC": "daily-peak-gusts/BCDailyPeakGust_CentralAndNorthBC_20261228.png"
+    "SouthernBC": "daily-peak-gusts/BCDailyPeakGust_SouthernBC_20261229.png",
+    "CentralAndNorthBC": "daily-peak-gusts/BCDailyPeakGust_CentralAndNorthBC_20261229.png"
   },
   "station_days": {
     "season": {
-      "DQ1": 3373,
-      "DQ2": 360,
-      "DQ3": 3244,
+      "DQ1": 3392,
+      "DQ2": 532,
+      "DQ3": 3092,
       "DQ4": 82
     },
     "daily": {
-      "DQ1": 24,
-      "DQ2": 3,
-      "DQ3": 12,
+      "DQ1": 19,
+      "DQ2": 7,
+      "DQ3": 13,
       "DQ4": 0
     }
   }
